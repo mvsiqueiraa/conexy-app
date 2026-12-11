@@ -15,7 +15,7 @@ create function auth.uid() returns uuid language sql stable as
 grant usage on schema public to anon, authenticated;
 grant usage on schema auth to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
-alter default privileges in schema public grant all on tables to authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant all on sequences to authenticated;
 alter default privileges in schema public grant execute on functions to authenticated;
 `;
@@ -93,5 +93,20 @@ await as(E, `select aceitar_proposta($1)`, [pb.id]);
 await expectFail('barqueiro cancelar sem motivo', () => as(B, `select atualizar_status_frete($1,'cancelado')`, [f2.id]));
 await as(B, `select atualizar_status_frete($1,'cancelado','Embarcação em manutenção')`, [f2.id]);
 console.log('f2:', (await as(E, `select status from fretes where id=$1`, [f2.id]))[0].status);
+
+// ---------- Pré-cadastros do site (visitante sem login) ----------
+async function anon(sql, params) {
+  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false); set role anon;`);
+  try { return (await db.query(sql, params)).rows; }
+  finally { await db.exec('reset role'); }
+}
+const PC = `insert into pre_cadastros (tipo,nome,whatsapp,cidade,uf,consentimento_lgpd,rota) values ($1,$2,$3,$4,'PA',$5,$6)`;
+await anon(PC, ['motorista', 'Pedro Site', '+5593999998888', 'Santarém', true, 'Santarém → Itaituba']);
+console.log('pré-cadastro anônimo gravado');
+console.log('visitante lê pré-cadastros:', (await anon('select id from pre_cadastros')).length, '(deve ser 0)');
+console.log('motorista logado lê pré-cadastros:', (await as(M, 'select id from pre_cadastros')).length, '(deve ser 0)');
+await expectFail('pré-cadastro sem consentimento LGPD', () => anon(PC, ['empresa', 'Sem Consentimento', '+5593999998888', 'Santarém', false, null]));
+await expectFail('pré-cadastro com WhatsApp inválido', () => anon(PC, ['empresa', 'Fone Ruim', '999', 'Santarém', true, null]));
+await expectFail('visitante marcar o próprio cadastro como convertido', () => anon(`insert into pre_cadastros (tipo,nome,whatsapp,cidade,consentimento_lgpd,status) values ('empresa','X Y','+5593999998888','Santarém',true,'convertido')`));
 
 console.log(process.exitCode ? '\n❌ Algum teste falhou' : '\n✅ Jornada e regras de segurança OK');

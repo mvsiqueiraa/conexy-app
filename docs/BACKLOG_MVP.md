@@ -15,6 +15,9 @@ Escopo tirado do Documento Estratégico (seção 06). ✅ = já existe no códig
 
 ## Para fechar antes do piloto
 
+- ✅ Site com landing page e pré-cadastro (`site/`), gravando em `pre_cadastros`
+- ⬜ Publicar o site (Netlify/Vercel) e apontar o domínio — ver `site/README.md`
+
 - ⬜ Logo oficial, ícone do app e splash (arquivos do manual)
 - ⬜ Recuperar senha (tela + link de e-mail)
 - ⬜ Editar perfil e frete ainda aberto
